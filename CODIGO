@@ -1,0 +1,221 @@
+/*
+Tamagotchi React App (single-file)
+Pet fixo: dragão Draco
+*/
+
+import React, { useEffect, useState, useRef } from "react";
+
+const DEFAULT_PET = {
+  name: "Draco (Dragão)",
+  species: "Dragão",
+  ageSec: 0,
+  hunger: 50,
+  happiness: 70,
+  energy: 80,
+  cleanliness: 80,
+  alive: true,
+};
+
+function clamp(v, a = 0, b = 100) {
+  return Math.max(a, Math.min(b, v));
+}
+
+export default function TamagotchiApp() {
+  const [pet, setPet] = useState(() => {
+    try {
+      const raw = localStorage.getItem("tamagotchi_pet_v1");
+      return raw ? JSON.parse(raw) : DEFAULT_PET;
+    } catch (e) {
+      return DEFAULT_PET;
+    }
+  });
+
+  const [log, setLog] = useState(["Bem-vindo ao Tamagotchi Dragão Draco!" ]);
+  const intervalRef = useRef(null);
+
+  useEffect(() => {
+    localStorage.setItem("tamagotchi_pet_v1", JSON.stringify(pet));
+  }, [pet]);
+
+  useEffect(() => {
+    intervalRef.current = setInterval(() => {
+      setPet((p) => {
+        if (!p.alive) return p;
+        const next = { ...p };
+        next.hunger = clamp(p.hunger - 6);
+        next.happiness = clamp(p.happiness - 4);
+        next.energy = clamp(p.energy - 5);
+        next.cleanliness = clamp(p.cleanliness - 3);
+        next.ageSec = p.ageSec + 10;
+        if (next.hunger <= 0 || next.energy <= 0 || next.cleanliness <= 0) {
+          next.alive = false;
+        }
+        return next;
+      });
+    }, 10000);
+    const ageTimer = setInterval(() => {
+      setPet((p) => ({ ...p, ageSec: p.ageSec + 60 }));
+    }, 60000);
+    return () => {
+      clearInterval(intervalRef.current);
+      clearInterval(ageTimer);
+    };
+  }, []);
+
+  const action = (type) => {
+    setPet((p) => {
+      if (!p.alive) return p;
+      let next = { ...p };
+      switch (type) {
+        case "feed":
+          next.hunger = clamp(p.hunger + 25);
+          next.cleanliness = clamp(p.cleanliness - 5);
+          addLog("Você alimentou o dragão Draco. 🐉");
+          break;
+        case "play":
+          next.happiness = clamp(p.happiness + 20);
+          next.energy = clamp(p.energy - 15);
+          next.cleanliness = clamp(p.cleanliness - 8);
+          addLog("Você brincou com o dragão Draco! 🎮🐉");
+          break;
+        case "sleep":
+          next.energy = clamp(p.energy + 40);
+          next.hunger = clamp(p.hunger - 10);
+          addLog("Draco dormiu e recuperou energia.");
+          break;
+        case "clean":
+          next.cleanliness = clamp(p.cleanliness + 40);
+          addLog("Você limpou Draco, o dragão está brilhando.");
+          break;
+        case "revive":
+          next = { ...DEFAULT_PET };
+          addLog("Draco reviveu e recomeçou do zero!");
+          break;
+        default:
+          break;
+      }
+      return next;
+    });
+  };
+
+  function addLog(text) {
+    setLog((l) => [text, ...l].slice(0, 10));
+  }
+
+  const reset = () => {
+    localStorage.removeItem("tamagotchi_pet_v1");
+    setPet(DEFAULT_PET);
+    setLog(["Reset: Draco restaurado."]);
+  };
+
+  const ageYears = Math.floor(pet.ageSec / 60);
+
+  const mood = () => {
+    if (!pet.alive) return "☠️";
+    if (pet.hunger < 25 || pet.energy < 25) return "😵";
+    if (pet.happiness > 75) return "😄";
+    if (pet.happiness > 45) return "🙂";
+    return "😕";
+  };
+
+  const containerStyle = {
+    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue'",
+    color: "#E6EEF8",
+    background: "linear-gradient(180deg,#050508,#0b1020)",
+    minHeight: "100vh",
+    padding: "24px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  };
+  const cardStyle = {
+    background: "rgba(255,255,255,0.03)",
+    borderRadius: 14,
+    padding: 18,
+    width: 380,
+    boxShadow: "0 8px 30px rgba(2,6,23,0.7)",
+  };
+  const barContainer = { background: "rgba(255,255,255,0.06)", height: 12, borderRadius: 8, overflow: "hidden" };
+  const statBar = (value) => ({ width: (value | 0) + "%", height: "100%", transition: "width 400ms ease" });
+
+  return (
+    <div style={containerStyle}>
+      <div style={cardStyle}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 20 }}>🐉 {pet.name} {mood()}</h1>
+            <div style={{ fontSize: 12, color: "#B8C6D9" }}>Espécie: {pet.species} | Idade: {ageYears} anos ({pet.ageSec}s)</div>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <div style={{ fontSize: 12, color: "#9FB4D6" }}>Status</div>
+            <div style={{ fontSize: 11 }}>{pet.alive ? "Vivo" : "Morto"}</div>
+          </div>
+        </div>
+
+        <div style={{ marginBottom: 10 }}>
+          <div style={{ fontSize: 12, marginBottom: 6 }}>Fome</div>
+          <div style={barContainer}>
+            <div style={{ ...statBar(pet.hunger), background: "linear-gradient(90deg,#1f8ef1,#0ea5a0)" }} />
+          </div>
+        </div>
+        <div style={{ margin: "8px 0" }}>
+          <div style={{ fontSize: 12, marginBottom: 6 }}>Felicidade</div>
+          <div style={barContainer}>
+            <div style={{ ...statBar(pet.happiness), background: "linear-gradient(90deg,#f59e0b,#ef4444)" }} />
+          </div>
+        </div>
+        <div style={{ margin: "8px 0" }}>
+          <div style={{ fontSize: 12, marginBottom: 6 }}>Energia</div>
+          <div style={barContainer}>
+            <div style={{ ...statBar(pet.energy), background: "linear-gradient(90deg,#7c3aed,#06b6d4)" }} />
+          </div>
+        </div>
+        <div style={{ margin: "8px 0 16px" }}>
+          <div style={{ fontSize: 12, marginBottom: 6 }}>Limpeza</div>
+          <div style={barContainer}>
+            <div style={{ ...statBar(pet.cleanliness), background: "linear-gradient(90deg,#10b981,#84cc16)" }} />
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+          <button onClick={() => action("feed")} disabled={!pet.alive} className="btn">🍲 Alimentar</button>
+          <button onClick={() => action("play")} disabled={!pet.alive} className="btn">🎮 Brincar</button>
+          <button onClick={() => action("sleep")} disabled={!pet.alive} className="btn">💤 Dormir</button>
+          <button onClick={() => action("clean")} disabled={!pet.alive} className="btn">🧽 Limpar</button>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+          <button onClick={() => reset()} className="btn">Resetar Draco</button>
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ fontSize: 12, color: "#9FB4D6" }}>Logs</div>
+          <div style={{ fontSize: 12, color: "#9FB4D6" }}>Salvar automático</div>
+        </div>
+
+        <ul style={{ marginTop: 8, paddingLeft: 14, color: "#D7E7FF" }}>
+          {log.map((l, i) => (
+            <li key={i} style={{ fontSize: 13 }}>{l}</li>
+          ))}
+        </ul>
+
+        <div style={{ marginTop: 12, textAlign: "center" }}>
+          {!pet.alive ? (
+            <>
+              <div style={{ marginBottom: 8 }}>Draco morreu. 😢</div>
+              <button onClick={() => action("revive")} className="btn primary">Reviver Draco</button>
+            </>
+          ) : (
+            <div style={{ fontSize: 12, color: "#9FB4D6" }}>Cuide bem de Draco, o dragão!</div>
+          )}
+        </div>
+
+        <style>{`
+          .btn{ padding:8px 10px; border-radius:10px; background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)); border:1px solid rgba(255,255,255,0.06); color: #E6EEF8; cursor: pointer; font-weight:600}
+          .btn:disabled{ opacity: 0.45; cursor: not-allowed }
+          .btn.primary{ background: linear-gradient(90deg,#2563eb,#06b6d4); color:white; border:none }
+        `}</style>
+      </div>
+    </div>
+  );
+}
